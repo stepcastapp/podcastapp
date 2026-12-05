@@ -128,12 +128,18 @@ private fun SuggestionRow(s: StoragePlanner.Suggestion, enabled: Boolean, onAppl
             } else {
                 stringResource(R.string.planner_reason_never)
             }
+        StoragePlanner.Kind.ENABLE -> stringResource(
+            R.string.planner_reason_enable,
+            s.show.finishedRecently, StoragePlanner.RATE_DAYS
+        )
         StoragePlanner.Kind.REDUCE -> stringResource(
             R.string.planner_reason_rate,
             s.show.finishedRecently, StoragePlanner.RATE_DAYS, s.show.keepDownloads
         )
     }
-    val action = if (s.newKeep == 0) {
+    val action = if (s.kind == StoragePlanner.Kind.ENABLE) {
+        stringResource(R.string.planner_action_enable, s.newKeep)
+    } else if (s.newKeep == 0) {
         stringResource(R.string.planner_action_stop)
     } else {
         stringResource(R.string.planner_action_keep, s.show.keepDownloads, s.newKeep)
@@ -142,6 +148,9 @@ private fun SuggestionRow(s: StoragePlanner.Suggestion, enabled: Boolean, onAppl
         if (s.freesNowBytes > 0) add(stringResource(R.string.planner_frees_now, bytesLabel(s.freesNowBytes)))
         if (s.plannedSavingBytes > 0) {
             add(stringResource(R.string.planner_saves_planned, bytesLabel(s.plannedSavingBytes)))
+        }
+        if (s.plannedCostBytes > 0) {
+            add(stringResource(R.string.planner_adds_planned, bytesLabel(s.plannedCostBytes)))
         }
     }.joinToString(" · ")
     Row(

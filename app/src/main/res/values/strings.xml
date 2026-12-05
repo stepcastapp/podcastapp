@@ -650,7 +650,7 @@
     <string name="sync_last_failed">Last sync failed: %1$s</string>
     <string name="soundcloud_feed_empty">This artist hasn\'t made any tracks available as a podcast feed. SoundCloud only includes the tracks an artist opts into RSS.</string>
     <string name="storage_planner">Storage planner</string>
-    <string name="storage_planner_hint">What your download rules need versus your limit, and where listening history says you can save space</string>
+    <string name="storage_planner_hint">What your download rules need versus your limit, and where listening history says to save space or turn auto-download on</string>
     <string name="planner_using">Using %1$s for downloads</string>
     <string name="planner_rules_need">Your auto-download rules plan about %1$s</string>
     <string name="planner_limit">Limit: %1$s</string>
@@ -662,6 +662,9 @@
     <string name="planner_reason_stale">Last listened %1$s</string>
     <string name="planner_reason_never">Never listened</string>
     <string name="planner_reason_rate">You finished %1$d in the last %2$d days but keep %3$d</string>
+    <string name="planner_reason_enable">You finished %1$d in the last %2$d days</string>
+    <string name="planner_action_enable">Turn on auto-download, keep newest %1$d</string>
+    <string name="planner_adds_planned">plans %1$s more</string>
     <string name="planner_action_stop">Stop auto-downloading</string>
     <string name="planner_action_keep">Keep %1$d → %2$d</string>
     <string name="planner_frees_now">frees %1$s now</string>
