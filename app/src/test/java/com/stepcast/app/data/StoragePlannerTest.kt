@@ -78,4 +78,46 @@ class StoragePlannerTest {
         assertEquals(60 * StoragePlanner.BYTES_PER_MINUTE_ESTIMATE, bytes)
         assertTrue(estimate)
     }
+
+    @Test
+    fun activeListenedManualShowGetsEnableAtItsPace() {
+        val s = StoragePlanner.suggestFor(show(0, emptyList(), 1, 8), now)
+        assertNull(s) // suggestFor is the negative side only
+        val e = StoragePlanner.enableFor(show(0, emptyList(), 1, 8), now)!!
+        assertEquals(StoragePlanner.Kind.ENABLE, e.kind)
+        assertEquals(2, e.newKeep)
+        assertEquals(200 * mb, e.plannedCostBytes)
+        assertTrue(e.removeNow.isEmpty())
+    }
+
+    @Test
+    fun enableNeedsRecentHeavyListeningAndManualMode() {
+        assertNull(StoragePlanner.enableFor(show(0, emptyList(), 1, 2), now)) // too few
+        assertNull(StoragePlanner.enableFor(show(0, emptyList(), 40, 6), now)) // not current
+        assertNull(StoragePlanner.enableFor(show(2, emptyList(), 1, 6), now)) // already on
+        assertEquals(1, StoragePlanner.enableFor(show(0, emptyList(), 1, 3), now)!!.newKeep)
+        assertEquals(5, StoragePlanner.enableFor(show(0, emptyList(), 1, 40), now)!!.newKeep)
+    }
+
+    @Test
+    fun enableOnlyOfferedWhileItFitsTheLimit() {
+        val a = show(0, emptyList(), 1, 8).copy(podcastId = 2, title = "A") // +200 MB
+        val b = show(0, emptyList(), 1, 4).copy(podcastId = 3, title = "B") // +100 MB
+        val roomForOne = StoragePlanner.plan(listOf(a, b), capBytes = 250 * mb, nowMs = now)
+        assertEquals(listOf("A"), roomForOne.suggestions.map { it.show.title })
+        val roomForBoth = StoragePlanner.plan(listOf(a, b), capBytes = 300 * mb, nowMs = now)
+        assertEquals(listOf("A", "B"), roomForBoth.suggestions.map { it.show.title })
+        val unlimited = StoragePlanner.plan(listOf(a, b), capBytes = 0, nowMs = now)
+        assertEquals(2, unlimited.suggestions.size)
+        assertEquals(300 * mb, unlimited.plannedAfterAll)
+    }
+
+    @Test
+    fun savingsFromStoppingMakeRoomForEnable() {
+        val stale = show(5, emptyList(), 120, 0).copy(podcastId = 2, title = "Old") // 500 MB
+        val hot = show(0, emptyList(), 1, 8).copy(podcastId = 3, title = "Hot") // +200 MB
+        val plan = StoragePlanner.plan(listOf(stale, hot), capBytes = 600 * mb, nowMs = now)
+        assertEquals(listOf("Old", "Hot"), plan.suggestions.map { it.show.title })
+        assertEquals(200 * mb, plan.plannedAfterAll)
+    }
 }

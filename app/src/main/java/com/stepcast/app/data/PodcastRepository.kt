@@ -1431,7 +1431,10 @@ class PodcastRepository(
             }
             val (typical, estimate) = StoragePlanner.typicalSize(
                 files.map { it.bytes },
-                if (files.isEmpty() && show.keepDownloads > 0) {
+                if (files.isEmpty() && (show.keepDownloads > 0 ||
+                        (listening[show.id]?.finishedSince ?: 0) >=
+                        StoragePlanner.ENABLE_MIN_FINISHED)
+                ) {
                     db.episodeDao().recentDurations(show.id)
                 } else {
                     emptyList()
@@ -1461,6 +1464,9 @@ class PodcastRepository(
     suspend fun applyStorageSuggestion(s: StoragePlanner.Suggestion) = withContext(Dispatchers.IO) {
         db.podcastDao().updateRetention(s.show.podcastId, s.newKeep, s.show.maxAgeDays)
         s.removeNow.forEach { deleteDownload(it.episodeId) }
+        // turning auto-download on should fetch the newest episodes now,
+        // not at the next feed refresh
+        if (s.kind == StoragePlanner.Kind.ENABLE) autoManageDownloads(s.show.podcastId)
         PlaybackJournal.logSchedule(
             "storage-plan",
             "${s.kind} ${s.show.title}: keep ${s.show.keepDownloads}->${s.newKeep} " +

@@ -234,8 +234,11 @@ lessons), [PLAY_READINESS.md](PLAY_READINESS.md) (Play Store runbook).
   downloads use now, what every show's "keep newest N" rule plans in
   total versus the limit, and one-tap suggestions from listening history —
   stop auto-downloading shows not heard in 60 days, or keep only about as
-  many as you finished in the last 30 days — each with the space it frees
-  now and the space it saves for good. Applying removes the surplus
+  many as you finished in the last 30 days — and the reverse: **turn
+  auto-download on** for a show you've been finishing (3+ in 30 days,
+  played in the last 3 weeks) but have set to manual, at about its pace,
+  only while it fits in the limit. Each shows the space it frees now, saves
+  for good, or adds. Applying removes the surplus
   unplayed downloads, never anything in Up Next, half-listened or
   favorited. **Store downloads on SD card** (new
   downloads; falls back to phone storage if the card is gone).

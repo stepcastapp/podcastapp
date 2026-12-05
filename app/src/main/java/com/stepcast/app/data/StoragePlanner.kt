@@ -15,6 +15,12 @@ package com.stepcast.app.data
  *    [STALE_DAYS] days (or ever) → stop auto-downloading it.
  *  - REDUCE: the show keeps more unplayed episodes than the listener
  *    finishes in [RATE_DAYS] days → keep about what actually gets heard.
+ *  - ENABLE (the positive side): the show has auto-download OFF but the
+ *    listener finished at least [ENABLE_MIN_FINISHED] of its episodes in
+ *    the last [RATE_DAYS] days and is still listening → turn it on at
+ *    about their pace. Only offered while it fits in the storage limit
+ *    (after the savings above), so the planner never talks you into the
+ *    same problem it just solved.
  *
  * Applying a suggestion changes the show's rule AND removes the unplayed
  * auto-downloads beyond the new count (oldest first) — those are
@@ -25,6 +31,13 @@ object StoragePlanner {
 
     const val STALE_DAYS = 60
     const val RATE_DAYS = 30
+
+    /** Finished episodes in [RATE_DAYS] before auto-download is suggested. */
+    const val ENABLE_MIN_FINISHED = 3
+
+    /** ...and the show must have been played this recently (still current). */
+    const val ENABLE_ACTIVE_DAYS = 21
+    private const val ENABLE_MAX_KEEP = 5
     private const val DAY_MS = 86_400_000L
 
     /** Below this a suggestion isn't worth the screen space. */
@@ -61,7 +74,7 @@ object StoragePlanner {
         val plannedBytes get() = keepDownloads.toLong() * typicalEpisodeBytes
     }
 
-    enum class Kind { STOP, REDUCE }
+    enum class Kind { STOP, REDUCE, ENABLE }
 
     data class Suggestion(
         val show: Show,
@@ -70,11 +83,17 @@ object StoragePlanner {
         /** Unplayed, unprotected downloads the change would delete now. */
         val removeNow: List<DownloadedFile>,
         val freesNowBytes: Long,
-        /** Drop in the show's standing reservation (keep × typical size). */
+        /**
+         * Drop in the show's standing reservation (keep × typical size);
+         * negative for ENABLE, which adds one.
+         */
         val plannedSavingBytes: Long
     ) {
         /** Ranking key: the larger of immediate and long-run savings. */
         val impactBytes get() = maxOf(freesNowBytes, plannedSavingBytes)
+
+        /** Extra reservation an ENABLE adds (0 for the others). */
+        val plannedCostBytes get() = (-plannedSavingBytes).coerceAtLeast(0)
     }
 
     data class Plan(
@@ -90,14 +109,28 @@ object StoragePlanner {
     }
 
     fun plan(shows: List<Show>, capBytes: Long, nowMs: Long): Plan {
-        val suggestions = shows.mapNotNull { suggestFor(it, nowMs) }
+        val savings = shows.mapNotNull { suggestFor(it, nowMs) }
             .filter { it.impactBytes >= MIN_SAVING_BYTES }
             .sortedByDescending { it.impactBytes }
+        val planned = shows.sumOf { it.plannedBytes }
+        // room left once the savings above are applied; no limit = unbounded
+        var headroom = if (capBytes > 0) {
+            capBytes - (planned - savings.sumOf { it.plannedSavingBytes })
+        } else {
+            Long.MAX_VALUE
+        }
+        val additions = shows.mapNotNull { enableFor(it, nowMs) }
+            .sortedByDescending { it.show.finishedRecently }
+            .filter { s ->
+                (s.plannedCostBytes <= headroom).also { fits ->
+                    if (fits && headroom != Long.MAX_VALUE) headroom -= s.plannedCostBytes
+                }
+            }
         return Plan(
             usedBytes = shows.sumOf { it.usedBytes },
-            plannedBytes = shows.sumOf { it.plannedBytes },
+            plannedBytes = planned,
             capBytes = capBytes,
-            suggestions = suggestions
+            suggestions = savings + additions
         )
     }
 
@@ -122,6 +155,28 @@ object StoragePlanner {
             removeNow = removeNow,
             freesNowBytes = removeNow.sumOf { it.bytes },
             plannedSavingBytes = (show.keepDownloads - newKeep) * show.typicalEpisodeBytes
+        )
+    }
+
+    /**
+     * Positive screening: a show on manual downloads that is clearly being
+     * listened to. Keep count follows the pace (about one per four episodes
+     * finished in the window), at least 1 and at most [ENABLE_MAX_KEEP].
+     */
+    internal fun enableFor(show: Show, nowMs: Long): Suggestion? {
+        if (show.keepDownloads > 0) return null
+        if (show.finishedRecently < ENABLE_MIN_FINISHED) return null
+        if (show.lastListenedMs <= 0 ||
+            nowMs - show.lastListenedMs > ENABLE_ACTIVE_DAYS * DAY_MS
+        ) return null
+        val newKeep = ((show.finishedRecently + 3) / 4).coerceIn(1, ENABLE_MAX_KEEP)
+        return Suggestion(
+            show = show,
+            kind = Kind.ENABLE,
+            newKeep = newKeep,
+            removeNow = emptyList(),
+            freesNowBytes = 0,
+            plannedSavingBytes = -newKeep * show.typicalEpisodeBytes
         )
     }
 
