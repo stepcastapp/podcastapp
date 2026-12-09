@@ -211,6 +211,24 @@ build or one confused on-device session.
   alone can't tell "the system took the audio" from "the user pressed
   pause", and retrying over a deliberate pause is worse than the bug.
 
+## Coil / artwork
+
+- **Artwork blank in airplane mode (Dec 2026)** — the art was on disk the
+  whole time. Coil 2 respects the image host's HTTP cache headers by
+  default: a cached entry the CDN marked stale (`no-cache`, `max-age=0`,
+  a short max-age — common on podcast art hosts) is revalidated over the
+  network BEFORE it's used, and Coil does not fall back to the stale copy
+  when that request fails. Fix (StepcastApplication.newImageLoader):
+  `respectCacheHeaders(false)` + an explicit 300 MB disk cache in the same
+  `cacheDir/image_cache` Coil's default used (keeps existing entries). Art
+  at a given URL effectively never changes, so not revalidating is safe.
+  Don't turn header-respect back on.
+- Every downloaded episode prefetches its own + its show's art to the disk
+  cache (DownloadWorker → `PodcastRepository.prefetchArtwork`), so offline
+  episodes have art even if it was never on screen while online.
+- All artwork goes through the singleton ImageLoader (UI, media session
+  bitmaps, widgets) — configure caching there, never per request.
+
 ## WorkManager / downloads
 
 - **Downloads do NOT use a foreground service any more (Oct 2026).**

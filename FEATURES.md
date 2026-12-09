@@ -242,6 +242,9 @@ lessons), [PLAY_READINESS.md](PLAY_READINESS.md) (Play Store runbook).
   unplayed downloads, never anything in Up Next, half-listened or
   favorited. **Store downloads on SD card** (new
   downloads; falls back to phone storage if the card is gone).
+- **Artwork works offline**: show and episode art is kept on disk (up to
+  300 MB) and used without re-checking the network, and every downloaded
+  episode saves its art too — so airplane mode still shows artwork.
 
 ## Feed health & maintenance
 

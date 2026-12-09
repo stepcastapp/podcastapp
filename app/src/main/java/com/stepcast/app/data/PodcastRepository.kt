@@ -1280,6 +1280,29 @@ class PodcastRepository(
     suspend fun setDownloadProgress(episodeId: Long, pct: Int) =
         db.episodeDao().setDownloadProgress(episodeId, pct)
 
+    /**
+     * Warms the artwork disk cache for a downloaded episode (its own art and
+     * the show's), so it shows offline even if it was never on screen while
+     * online. Best effort; memory cache skipped — this is for later.
+     */
+    suspend fun prefetchArtwork(episodeId: Long) {
+        val episode = db.episodeDao().get(episodeId) ?: return
+        val showArt = db.podcastDao().get(episode.podcastId)?.imageUrl
+        val loader = coil.Coil.imageLoader(appContext)
+        listOfNotNull(episode.imageUrl, showArt).distinct()
+            .filter { it.startsWith("http") }
+            .forEach { url ->
+                runCatching {
+                    loader.execute(
+                        coil.request.ImageRequest.Builder(appContext)
+                            .data(url)
+                            .memoryCachePolicy(coil.request.CachePolicy.DISABLED)
+                            .build()
+                    )
+                }
+            }
+    }
+
     suspend fun setDownloaded(episodeId: Long, path: String) {
         db.episodeDao().setDownloaded(episodeId, path)
         // a success wipes the failure history — the enclosure works
