@@ -22,7 +22,7 @@ class StepcastApplication : Application(), coil.ImageLoaderFactory {
             .diskCache {
                 coil.disk.DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache"))
-                    .maxSizeBytes(ARTWORK_DISK_CACHE_BYTES)
+                    .maxSizeBytes(300L * 1024 * 1024)
                     .build()
             }
             // …and read it WITHOUT consulting the image host's HTTP cache
