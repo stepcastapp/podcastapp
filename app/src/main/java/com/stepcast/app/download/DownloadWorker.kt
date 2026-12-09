@@ -216,6 +216,14 @@ class DownloadWorker(appContext: Context, params: WorkerParameters) :
             validator.delete()
             repository.setDownloaded(episodeId, file.absolutePath)
             DownloadStorage.invalidate()
+            // a downloaded episode is one you'll play offline: make sure its
+            // artwork is on disk too
+            // (bounded: a slow art host must not hold the finished download)
+            runCatching {
+                kotlinx.coroutines.withTimeoutOrNull(20_000) {
+                    repository.prefetchArtwork(episodeId)
+                }
+            }
             PlaybackJournal.logSchedule(
                 "dl-done", "ep=$episodeId bytes=$written resumedFrom=$startWritten"
             )

@@ -16,6 +16,25 @@ class StepcastApplication : Application(), coil.ImageLoaderFactory {
             .memoryCache {
                 coil.memory.MemoryCache.Builder(this).maxSizePercent(0.15).build()
             }
+            // artwork must survive airplane mode: see ENGINEERING_NOTES
+            // "Coil / artwork". Explicit, roomy disk cache (same directory
+            // Coil's default used, so existing entries are kept)…
+            .diskCache {
+                coil.disk.DiskCache.Builder()
+                    .directory(cacheDir.resolve("image_cache"))
+                    .maxSizeBytes(ARTWORK_DISK_CACHE_BYTES)
+                    .build()
+            }
+            // …and read it WITHOUT consulting the image host's HTTP cache
+            // headers. With them respected, any cached art the CDN marked
+            // stale (no-cache, max-age=0, a short max-age — common) forces
+            // a network revalidation first; offline that request fails and
+            // Coil shows nothing even though the bytes are on disk.
+            // Podcast art at a given URL effectively never changes.
+            .respectCacheHeaders(false)
+            // shared pool + the app's User-Agent (some art hosts 403 the
+            // bare okhttp one)
+            .okHttpClient { com.stepcast.app.data.Http.api }
             .crossfade(true)
             .build()
 
